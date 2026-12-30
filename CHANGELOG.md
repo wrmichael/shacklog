@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 (2026-12-30)
+- **Auto fix: no country.**
+  - **Country from QRZ.com** (sure fix): when QRZ.com knows the call, it sets the DXCC entity, country, continent,
+    zones and award references. Calls with a power or QRP suffix are looked up without it (K4OIW/500MW as K4OIW).
+  - **Not known on QRZ.com** (a guess): delete, or leave it.
+- **Audit:** /MM and /AM stations get their own "Maritime mobile" section. They are in no DXCC entity, so they are
+  no longer listed under "No country".
+- **New contacts:** a call with a power or QRP suffix is looked up on QRZ.com without it, when the full call is
+  not found.
+
 ## 0.4 (2026-12-30)
 - **Windows 10 / 11:** `deploy/windows/install.ps1` and `uninstall.ps1`; `winrun.py` starts the server again after
   a Restart or a crash.

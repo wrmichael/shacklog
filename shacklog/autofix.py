@@ -1,4 +1,4 @@
-"""Auto fix: the clean-ups done by hand on 2026-12-30, as a plan to look at and then apply.
+"""Auto fix: common clean-ups, as a plan to look at and then apply.
 
 Sure fixes (ticked by default):
   - one contact logged twice (same call, band and mode at most 2 minutes apart; one copy with no frequency, or both
@@ -11,12 +11,16 @@ Sure fixes (ticked by default):
   - spaces or lower case in a call: tidied.
   - a call that is not a callsign and is no typo of one in the log (and not a listener's SWL number): deleted,
     here and in the QRZ.com logbook.
+  - no country (DXCC 0), and QRZ.com knows the call: DXCC entity, country, continent, zones and award references
+    from QRZ.com. Looked up without power or QRP suffixes (K4OIW/500MW -> K4OIW). /MM and /AM are left alone:
+    they are in no entity.
 Guesses (not ticked; each shows what it would do):
   - a likely typo of a call in the log (O for 0, a digit left out: KOWML -> K0WML, KDUVK -> KD9UVK): renamed
     (in QRZ.com too: the typo deleted, the right call uploaded).
   - a frequency outside the logged band: band from the frequency, or the frequency cleared, or a digit put back
     (1325 on 20m -> 14325); the default follows the band the other contacts of that hour were on.
   - a made-up band with no usable frequency: the band most contacts of that hour were on, frequency cleared.
+  - no country, and QRZ.com does not know the call (not a listener number either): delete, or leave it.
 Every change is journaled (Logs page, undo), and a backup of the log is made before applying.
 """
 import collections
@@ -141,7 +145,7 @@ def build_plan():
     t0 = time.time()
     rows = []
     with S.db().cursor(S.pymysql.cursors.SSDictCursor) as cur:
-        cur.execute("SELECT qsoid, callsign, band, mode, qsodate, freq FROM log")
+        cur.execute("SELECT qsoid, callsign, band, mode, qsodate, freq, dxcc FROM log")
         for r in cur:
             rows.append(r)
     byid = {r["qsoid"]: r for r in rows}
@@ -251,6 +255,27 @@ def build_plan():
         add("guess", "freq", "%s: %.1f kHz is %s; that hour's contacts were mostly on %s" % (
             tag(r), f, fb or "outside every band", nb or "?"), ch, [r["qsoid"]], default)
 
+    # ---- no country: QRZ.com (the call without power / QRP suffixes), else the country file
+    import lookup as L
+    nocty = [r for r in rows if r["qsoid"] not in used and not r["dxcc"] and not S.MOBILE_RE.search((r["callsign"] or "").upper())
+             and not SWL_RE.search((r["callsign"] or "").upper())]
+    seen = {}
+    for r in nocty:
+        cu = (r["callsign"] or "").strip().upper()
+        if cu not in seen:
+            seen[cu] = country_for(cu, L)
+        c = seen[cu]
+        if c is None:
+            continue
+        if c.get("dxcc"):
+            add("sure", "country", "%s: %s (DXCC %d%s), from %s" % (tag(r), c["country"] or "?", c["dxcc"],
+                                                                     ", looked up as " + c["base"] if c["base"] != cu else "", c["src"]),
+                [{"key": "fix", "label": "set", "op": {"country": c}}], [r["qsoid"]])
+        else:
+            add("guess", "noqrz", "%s: QRZ.com does not know %s and no country fits" % (tag(r), c["base"]),
+                [{"key": "keep", "label": "leave it", "op": {"none": True}},
+                 {"key": "del", "label": "delete (also in QRZ.com)", "op": {"delete": True, "qrz": "delete"}}], [r["qsoid"]])
+
     # ---- one contact logged twice
     key = lambda r: ((r["callsign"] or "").upper(), (r["band"] or "").lower(), S.norm_mode(r["mode"]))
     srt = sorted((r for r in rows if r["qsoid"] not in used), key=lambda r: key(r) + (r["qsodate"],))
@@ -278,10 +303,36 @@ def build_plan():
     return plan_out()
 
 
+def country_for(call, L):
+    """{dxcc, country, cont, cq, itu, base, src} for a call with no country; dxcc 0: nobody knows it; None: QRZ.com
+    could not be asked (no login, or it failed) and the country file has no answer either."""
+    base = L.base_call(call)                      # K4OIW/500MW, AA9GL/QRP5W, W1ABC/P/QRP -> the call itself
+    out = {"base": base, "dxcc": 0, "country": "", "cont": "", "cq": None, "itu": None, "src": ""}
+    # a prefix or a country suffix changes the entity (KH6/W1ABC, W1ABC/KH6): the country file reads those
+    portable = "/" in base
+    q = None if portable else L.QRZX.lookup(base)
+    if q and re.match(r"^\d+$", q.get("dxcc") or "") and int(q["dxcc"]):
+        d = int(q["dxcc"])
+        e = L.CTY.find(base) or {}
+        out.update(dxcc=d, cq=int(q["cqzone"]) if (q.get("cqzone") or "").isdigit() else e.get("cq"),
+                   itu=int(q["ituzone"]) if (q.get("ituzone") or "").isdigit() else e.get("itu"), src="QRZ.com")
+    elif portable or q is None:
+        e = L.CTY.find(base)
+        if e:
+            out.update(dxcc=e["dxcc"], cq=e["cq"], itu=e["itu"], cont=e["cont"], src="the country file")
+        elif q is None and not portable:
+            return None
+    if out["dxcc"]:
+        name, cont = L.country_of(out["dxcc"])
+        out["country"] = name or (q or {}).get("country", "")
+        out["cont"] = out["cont"] or cont or (L.CTY.find(base) or {}).get("cont", "")
+    return out
+
+
 TITLES = {"dupe": "Logged twice", "badband": "Bad band, correct copy found", "hz": "Frequency in Hz",
           "bandname": "Band name", "park": "Park in the call", "tidy": "Spaces or lower case in the call",
           "junk": "Not a callsign", "typo": "Likely typo", "freq": "Frequency outside the band",
-          "band": "Made-up band"}
+          "band": "Made-up band", "country": "Country from QRZ.com", "noqrz": "Not known on QRZ.com"}
 
 
 def plan_out():
@@ -290,7 +341,7 @@ def plan_out():
         out = {"id": PLAN.get("id", ""), "seconds": PLAN.get("seconds", 0), "contacts": PLAN.get("contacts", 0),
                "groups": []}
     by = collections.OrderedDict()
-    for k in ("dupe", "badband", "hz", "bandname", "park", "tidy", "junk", "typo", "freq", "band"):
+    for k in ("dupe", "badband", "hz", "bandname", "park", "tidy", "junk", "country", "typo", "freq", "band", "noqrz"):
         by[k] = [i for i in items if i["kind"] == k]
     for k, lst in by.items():
         if lst:
@@ -363,6 +414,21 @@ def one(b, it, op, rows, note, qrz_jobs, skipped):
                     sets["freq"] = r["freq"]
                 b.update(keep["qsoid"], sets or {}, note)
                 b.delete(r["qsoid"], note)
+            elif op.get("none"):
+                return False
+            elif "country" in op:
+                c = op["country"]
+                sets = {"dxcc": c["dxcc"], "country": c["country"], "cont": c["cont"]}
+                if c.get("cq"):
+                    sets["cqzone"] = c["cq"]
+                if c.get("itu"):
+                    sets["ituzone"] = c["itu"]
+                sets = {k: v for k, v in sets.items() if empty(r.get(k)) and not empty(v)}
+                new = dict(r, **sets)
+                m = merge_refs(r, {"contactreferences": R.refs(new)}, "contactreferences")
+                if m and m != (r.get("contactreferences") or "[]"):
+                    sets["contactreferences"] = m
+                b.update(r["qsoid"], sets, note)
             elif op.get("delete"):
                 b.delete(r["qsoid"], note)
                 if op.get("qrz"):

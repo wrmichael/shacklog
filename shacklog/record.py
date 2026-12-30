@@ -148,7 +148,7 @@ def build(r, source):
                 v = float(v)
             row[k] = v
     # the station worked: QRZ.com, else an earlier contact, else the country file
-    q = L.QRZX.lookup(call)
+    q = L.qrz_lookup(call)
     if q:
         nm = (q.get("fname", "") + " " + q.get("name", "")).strip()
         addr = [q.get("addr1", ""), q.get("addr2", ""),

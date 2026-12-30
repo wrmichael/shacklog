@@ -36,7 +36,8 @@ Looks through the whole log and only reads; nothing is changed. It finds:
 - calls that are not callsigns, and listener (SWL) numbers;
 - frequencies outside their band, and made-up bands;
 - odd times, bad grid squares and reports;
-- contacts with no country.
+- contacts with no country (maritime and aeronautical mobile, /MM and /AM, are listed on their own: they are
+  in no DXCC entity).
 
 **Auto fix**
 **Look for problems** makes a plan. Nothing is changed until you press **Apply the ticked fixes**.
@@ -47,12 +48,14 @@ Sure fixes are ticked:
 - a frequency entered in Hz;
 - a band name corrected from the frequency;
 - a park reference typed into the call;
+- no country, where QRZ.com knows the call (looked up without power or QRP suffixes such as /500MW);
 - calls that are not callsigns: deleted, in your QRZ.com logbook too if an API key is set.
 
 Guesses are not ticked:
 - a likely typo of a call that is in the log;
 - a frequency outside its band;
-- a made-up band.
+- a made-up band;
+- a call QRZ.com does not know: delete it, or leave it.
 
 Each guess offers its choices; the choice that matches nearby contacts comes first. A backup is made before
 anything is changed, and the whole run can be undone on the Logs page.

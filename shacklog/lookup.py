@@ -192,6 +192,31 @@ class QrzXml:
 
 QRZX = QrzXml()
 
+POWER_RE = re.compile(r"/(QRPP?\d*W?|\d+(\.\d+)?[MK]?W|\d*W)$")
+PLAIN_SFX = re.compile(r"/(P|M|QRP|[0-9])$")
+
+
+def base_call(call):
+    """The call without power, QRP, /P, /M or a call-area digit at the end: K4OIW/500MW -> K4OIW,
+    W1ABC/P/QRP -> W1ABC. A prefix or other suffix stays (KH6/W1ABC: a different entity)."""
+    base = (call or "").strip().upper()
+    while True:
+        b2 = PLAIN_SFX.sub("", POWER_RE.sub("", base))
+        if b2 == base:
+            return base
+        base = b2
+
+
+def qrz_lookup(call):
+    """QRZ.com for the call as logged, then (not found) for its base call."""
+    q = QRZX.lookup(call)
+    b = base_call(call)
+    if not q and b != call.upper() and "/" not in b:
+        q2 = QRZX.lookup(b)
+        if q2:
+            return q2
+    return q
+
 
 # ---------------------------------------------------------------- facts from the log itself
 def dxcc_names():

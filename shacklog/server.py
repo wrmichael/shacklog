@@ -32,7 +32,7 @@ import pymysql  # noqa: E402
 if __name__ == "__main__":                 # the other modules "import server": the same module, not a second copy
     sys.modules.setdefault("server", sys.modules["__main__"])
 
-VERSION = "0.4"
+VERSION = "0.4.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 if os.name == "nt":                     # Windows: settings and state under ProgramData
     _BASE = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ShackLog")
@@ -497,6 +497,7 @@ BAND_KHZ = {"2190m": (135.7, 137.8), "630m": (472, 479), "160m": (1800, 2000), "
             "6cm": (5650000, 5925000), "3cm": (10000000, 10500000), "1.25cm": (24000000, 24250000),
             "6mm": (47000000, 47200000), "4mm": (75500000, 81000000), "2.5mm": (119980000, 123000000),
             "2mm": (134000000, 149000000), "1mm": (241000000, 250000000)}
+MOBILE_RE = re.compile(r"/(MM|AM)(/|$)")     # maritime / aeronautical mobile: no DXCC entity
 CALL_RE = re.compile(r"^(?:[A-Z0-9]{1,4}/)?(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{3,14}(?:/[A-Z0-9]{1,6}){0,2}$")
 GRID_RE = re.compile(r"^[A-R]{2}(?:[0-9]{2}(?:[A-X]{2}(?:[0-9]{2})?)?)?$", re.I)
 DIGI = {"FT8", "FT4", "JT65", "JT9", "MFSK", "Q65", "MSK144", "FST4", "JT65A"}
@@ -576,7 +577,10 @@ def run_audit(window_min):
         if g and not GRID_RE.match(g):
             add("grid", r, "grid '%s' is not a Maidenhead locator" % g)
         if not r["dxcc"]:
-            add("dxcc", r, "no DXCC entity")
+            if MOBILE_RE.search(cu):
+                add("mm", r, "maritime / aeronautical mobile")
+            else:
+                add("dxcc", r, "no DXCC entity")
         if mode in DIGI:
             for k in ("rstsent", "rstrcvd"):
                 v = (r[k] or "").strip()
@@ -615,9 +619,11 @@ def run_audit(window_min):
         "grid": ("Bad grid squares", "Not a Maidenhead locator (AA00, AA00aa, AA00aa00)."),
         "rst": ("Bad digital reports", "FT8 / FT4 / JT reports that are not a number of dB (-24, +05)."),
         "dxcc": ("No country", "No DXCC entity, so the contact counts for no award."),
+        "mm": ("Maritime mobile", "/MM and /AM stations are in no DXCC entity (ADIF: DXCC 0), so these are right as "
+               "they are; listed here only so they can be seen."),
         "norst": ("No reports", "Neither report sent nor received."),
     }
-    order = ["dupe", "again", "call", "swl", "self", "band", "freqband", "freq0", "time", "grid", "rst", "dxcc", "norst"]
+    order = ["dupe", "again", "call", "swl", "self", "band", "freqband", "freq0", "time", "grid", "rst", "dxcc", "mm", "norst"]
     out = []
     for k in order:
         lst = cats.get(k, [])
