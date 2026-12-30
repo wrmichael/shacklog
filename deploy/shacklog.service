@@ -1,0 +1,21 @@
+[Unit]
+Description=ShackLog web logger
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=shacklog
+Group=shacklog
+ExecStart=/usr/bin/python3 /opt/shacklog/server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# journal, received records, events, backups of the log table, the country file
+StateDirectory=shacklog
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

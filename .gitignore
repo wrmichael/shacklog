@@ -1,0 +1,9 @@
+# settings with passwords and API keys stay on the server
+config.local.*
+*.secret
+.env
+__pycache__/
+*.pyc
+*.sql
+*.sql.gz
+!shacklog/schema.sql

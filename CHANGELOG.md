@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.4 (2026-12-30)
+- **Windows 10 / 11:** `deploy/windows/install.ps1` and `uninstall.ps1`; `winrun.py` starts the server again after
+  a Restart or a crash.
+  - Tested on Windows 11 with Python 3.15 and MariaDB 11.4: database made from the Settings page, restart, add,
+    import, RigDeck-style TCP and UDP sends, undo, backups restored and compared.
+  - The installer script itself has not been run yet.
+- **Backups without a shell:** mysqldump or mariadb-dump when one is found (the PATH, `[db] mysqldump =` in the
+  settings file, the MariaDB / MySQL folders under Program Files). Otherwise ShackLog dumps the log table itself:
+  69 s for 280,000 contacts, against 12 s for mysqldump.
+- **Fixed:** two contacts ending in the same second and arriving at once (two RigDecks, or TCP and UDP) got the same
+  record id, and the second was refused.
+- **Database test** gives plain reasons when a login is refused.
+
+## 0.3 (2026-12-30)
+- **Settings page** for every setting:
+  - the database, with a test;
+  - the QRZ.com logbook key and XML login, with a test lookup;
+  - the receive port, the RigDeck check window and the web port;
+  - the RigDecks;
+  - our station.
+
+  Passwords and the key are never sent back to the page. Database and port changes apply after a restart (a
+  button on the page).
+- **No database yet:** the Settings page creates one. It makes a new database with the log tables
+  (`shacklog/schema.sql`, the table layout only) and the login ShackLog uses (SELECT, INSERT, UPDATE, DELETE on
+  that database). It does nothing if the database already has a `log` table.
+- **A new log:** our station comes from the Settings page, and country names from the country file.
+- **QRZ.com XML lookup** fills in new contacts.
+
+## 0.2 (2026-12-30)
+- **Writing to the log**, one batch at a time:
+  - a journal of each change, with the contact as it was before, so it can be undone;
+  - a backup of the log table before the first change each day, and before every auto fix, import and undo.
+- **New pages:** Audit, Auto fix, Add, Import, RigDeck feed and Logs.
+- **Receiving:** ADIF over UDP and TCP on port 2333, as RigDeck sends it. A contact already in the log (same
+  call, band and mode within 2 minutes) is not added again.
+- **New contacts filled in.** Uploaded to the QRZ.com logbook.
+
+## 0.1 (2026-12-28)
+- **Read only:** Log, Worked before, RigDeck check and Stats, on a MariaDB database.

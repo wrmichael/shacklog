@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShackLog</title>
+<style>
+:root{--bg:#14171c;--pan:#1d2229;--pan2:#252b34;--line:#323a45;--fg:#e6e9ee;--dim:#97a1ae;--acc:#f0b43c;--ok:#4cc38a;--bad:#e5645a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;background:var(--pan);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{margin:0;font-size:19px;color:var(--acc);letter-spacing:.5px}
+nav button{background:none;border:0;color:var(--dim);font:inherit;padding:6px 10px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--pan2);color:var(--fg)}
+#st{margin-left:auto;color:var(--dim);font-size:13px}
+main{padding:14px 16px;max-width:1400px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,select{background:var(--pan2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+input.call{text-transform:uppercase;width:150px}
+button.b{background:var(--acc);color:#111;border:0;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.b2{background:var(--pan2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--dim);font-weight:500;position:sticky;top:0;background:var(--bg)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--pan)}
+td.c{font-weight:600;letter-spacing:.3px}
+.q{display:inline-block;min-width:16px;text-align:center;border-radius:4px;font-size:11px;padding:0 3px;margin-right:2px;background:var(--pan2);color:var(--dim)}
+.q.y{background:#1f5c3f;color:#d8ffe9}.q.r{background:#5c4a1f;color:#ffeccc}
+.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.grid td,.grid th{text-align:center}
+.grid td.w{background:#1f5c3f;color:#d8ffe9}
+.wrap{overflow-x:auto}
+#det{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--pan);border-left:1px solid var(--line);
+  padding:14px 16px;overflow:auto;transform:translateX(100%);transition:transform .15s;z-index:5}
+#det.on{transform:none}
+#det h2{margin:0 0 4px;color:var(--acc)}
+#det dl{display:grid;grid-template-columns:150px 1fr;gap:3px 10px;margin:10px 0}
+#det dt{color:var(--dim)}#det dd{margin:0;word-break:break-word}
+.x{float:right}
+.bars div{display:flex;align-items:center;gap:8px;margin:2px 0}
+.bars span:first-child{width:60px;color:var(--dim)}
+.bars i{display:block;height:12px;background:var(--acc);border-radius:3px}
+summary{cursor:pointer}
+details.card table{margin-top:8px}
+.form{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.form label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);gap:3px}
+.lv-error{color:var(--bad)}.lv-warn{color:var(--acc)}
+td.msg{white-space:pre-wrap;max-width:900px}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>ShackLog</h1>
+  <nav>
+    <button data-p="log" class="on">Log</button>
+    <button data-p="wb">Worked before</button>
+    <button data-p="chk">RigDeck check</button>
+    <button data-p="audit">Audit</button>
+    <button data-p="fix">Auto fix</button>
+    <button data-p="add">Add</button>
+    <button data-p="imp">Import</button>
+    <button data-p="feed">RigDeck feed</button>
+    <button data-p="logs">Logs</button>
+    <button data-p="stats">Stats</button>
+    <button data-p="set">Settings</button>
+  </nav>
+  <span id="st">…</span>
+</header>
+<main>
+  <section id="p-log">
+    <div class="bar">
+      <input class="call" id="sCall" placeholder="Call (AC9, *HP)">
+      <select id="sBand"><option value="">Any band</option></select>
+      <select id="sMode"><option value="">Any mode</option></select>
+      <input type="date" id="sFrom"> <span class="dim">to</span> <input type="date" id="sTo">
+      <button class="b" id="sGo">Search</button>
+      <button class="b2" id="sClear">Newest</button>
+      <span id="sInfo" class="dim"></span>
+    </div>
+    <div class="wrap"><table id="tLog"></table></div>
+  </section>
+
+  <section id="p-wb" hidden>
+    <div class="bar"><input class="call" id="wCall" placeholder="Call"><button class="b" id="wGo">Check</button></div>
+    <div id="wOut"></div>
+  </section>
+
+  <section id="p-chk" hidden>
+    <div class="card">Reads each RigDeck's log and its archive (every contact it has logged, cleared logs too) and looks for every contact in this log (same call and band, within
+      <span id="cWin">10</span> minutes). The ones not found are listed, with their ADIF, to import (Import tab, or another logger).
+      Nothing is written anywhere.</div>
+    <div class="bar"><button class="b" id="cGo">Check all RigDecks</button><span id="cInfo" class="dim"></span></div>
+    <div id="cOut"></div>
+  </section>
+
+  <section id="p-audit" hidden>
+    <div class="card">Looks through the whole log for common problems: duplicates, bad calls, frequencies outside the
+      band, odd times, bad grid squares and reports, contacts with no country. It only reads: nothing is changed.
+      Click a contact to see it.</div>
+    <div class="bar"><span class="dim">Duplicates within</span> <input type="number" id="aWin" value="10" min="1" max="1440" style="width:80px">
+      <span class="dim">minutes</span> <button class="b" id="aGo">Run the audit</button><span id="aInfo" class="dim"></span></div>
+    <div id="aOut"></div>
+  </section>
+
+  <section id="p-fix" hidden>
+    <div class="card">Looks for common problems and offers fixes. <b>Sure fixes</b> are ticked:
+      contacts logged twice (merged, keeping the QSL history), bad bands that have a correct copy, frequencies in Hz,
+      parks in the call, calls that are not callsigns (deleted here and in QRZ.com). <b>Guesses</b> are not ticked:
+      likely typos of a call, frequencies outside the band, made-up bands; pick what each should become.
+      A backup of the log is made before anything is changed, and every change can be undone on the Logs page.</div>
+    <div class="bar"><button class="b" id="fGo">Look for problems</button><button class="b" id="fApply" hidden>Apply the ticked fixes</button>
+      <span id="fInfo" class="dim"></span></div>
+    <div id="fOut"></div>
+  </section>
+
+  <section id="p-add" hidden>
+    <div class="card">A contact by hand. The rest (name, QTH, country, zones, awards, distance, our station) is filled in
+      from QRZ.com, else an earlier contact with the call, else the country file. Then it goes to the QRZ.com logbook.</div>
+    <div class="form" id="nForm">
+      <label>Call<input class="call" name="call" required></label>
+      <label>Date (UTC)<input type="date" name="date"></label>
+      <label>Time on<input type="time" name="time" step="1"></label>
+      <label>Time off<input type="time" name="time_off" step="1"></label>
+      <label>kHz<input name="freq" inputmode="decimal" placeholder="14074.5"></label>
+      <label>Band<select name="band"><option value="">from kHz</option></select></label>
+      <label>Mode<select name="mode"></select></label>
+      <label>Sent<input name="rst_sent" size="5"></label>
+      <label>Rcvd<input name="rst_rcvd" size="5"></label>
+      <label>Grid<input name="grid" size="7"></label>
+      <label>Name<input name="name"></label>
+      <label>Power W<input name="power" size="5"></label>
+      <label>SIG<input name="sig" size="6" placeholder="POTA"></label>
+      <label>SIG info<input name="sig_info" size="9" placeholder="US-1234"></label>
+      <label>My SIG<input name="my_sig" size="6"></label>
+      <label>My SIG info<input name="my_sig_info" size="9"></label>
+      <label>Station call<input class="call" name="station" placeholder="N0CALL"></label>
+      <label>Comment<input name="comment" size="30"></label>
+      <label><input type="checkbox" name="qrz" checked> to QRZ.com</label>
+    </div>
+    <div class="bar"><button class="b2" id="nLook">Look up</button><button class="b" id="nSave">Log it</button><span id="nInfo" class="dim"></span></div>
+    <div id="nOut"></div>
+  </section>
+
+  <section id="p-imp" hidden>
+    <div class="card">An ADIF file into the log. First it is checked: each contact is new, already in the log (same call,
+      band and mode within 2 minutes), or twice in the file. Only the new ones are added, filled in like the others.
+      A backup is made first; the whole import can be undone on the Logs page.</div>
+    <div class="bar"><input type="file" id="iFile" accept=".adi,.adif,.txt"><button class="b2" id="iCheck">Check</button>
+      <button class="b" id="iGo" hidden>Add the new ones</button><label class="dim"><input type="checkbox" id="iQrz" checked> to QRZ.com</label>
+      <span id="iInfo" class="dim"></span></div>
+    <div id="iOut"></div>
+  </section>
+
+  <section id="p-feed" hidden>
+    <div class="card">RigDecks can send their contacts here (Settings, Logging, Send log to: this server,
+      port <span id="fdPort">?</span>, TCP ADIF or UDP ADIF). Below: what each sending RigDeck has logged since it began
+      sending here, what arrived and what is in the log (and who wrote it), then how full ShackLog's records are next to other programs' in the same log.</div>
+    <div class="bar"><span class="dim">Records of the last</span> <input type="number" id="fdDays" value="7" min="1" max="365" style="width:70px">
+      <span class="dim">days</span> <button class="b" id="fdGo">Compare</button><span id="fdInfo" class="dim"></span></div>
+    <div id="fdOut"></div>
+    <h3>Received</h3><div class="wrap"><table id="fdRx"></table></div>
+  </section>
+
+  <section id="p-logs" hidden>
+    <div class="bar"><select id="lLevel"><option value="">Everything</option><option value="error,warn" selected>Errors and warnings</option>
+      <option value="error">Errors</option></select><button class="b2" id="lGo">Refresh</button><span id="lInfo" class="dim"></span></div>
+    <div class="wrap"><table id="lEv"></table></div>
+    <h3>Changes to the log</h3>
+    <div class="dim">Each batch of changes (contacts received, added, imported, fixed). Undo puts it back as it was; the undo is a change too.</div>
+    <div class="wrap"><table id="lJ"></table></div>
+    <h3>Backups</h3><div id="lB" class="dim"></div>
+  </section>
+
+  <section id="p-stats" hidden><div id="stOut"></div></section>
+
+  <section id="p-set" hidden>
+    <div class="card">Saved on the server in <span id="gFile" class="dim"></span>, over the settings file
+      <span id="gBase" class="dim"></span>. Passwords and the API key are never shown: leave them empty to keep them.</div>
+    <h3>Database</h3>
+    <div class="dim">The MariaDB or MySQL database the log is in (an existing one, or a new one made below).
+      Changes apply after a restart.</div>
+    <div class="form" id="gDb">
+      <label>Host<input name="db_host" size="16"></label>
+      <label>Port<input name="db_port" inputmode="numeric" size="6"></label>
+      <label>Database<input name="db_database" size="12"></label>
+      <label>User<input name="db_user" autocomplete="off" size="12"></label>
+      <label>Password<input name="db_password" type="password" autocomplete="new-password"></label>
+    </div>
+    <div class="bar"><button class="b2" id="gDbTest">Test the database</button><span id="gDbOut" class="dim"></span></div>
+    <details id="gNew" class="card"><summary>No database yet? Create one</summary>
+      <div class="dim">Makes the database named above with the log tables, empty.
+        Needs a login allowed to create databases (for example root); it is used for this only and not saved.
+        Nothing is done if the database already has a log table.</div>
+      <div class="form">
+        <label>Admin user<input id="gAu" value="root" autocomplete="off" size="10"></label>
+        <label>Admin password<input id="gAp" type="password" autocomplete="new-password"></label>
+        <label><input type="checkbox" id="gMk" checked> also make the login above (user and password) for ShackLog</label>
+      </div>
+      <div class="bar"><button class="b" id="gDbNew">Create the database</button><span id="gDbNewOut" class="dim"></span></div>
+    </details>
+    <h3>QRZ.com</h3>
+    <div class="form" id="gQrz">
+      <label>Logbook API key<input name="qrz_api_key" type="password" autocomplete="off" size="24"></label>
+      <label>Login (callsign)<input class="call" name="qrz_user" autocomplete="off"></label>
+      <label>Password<input name="qrz_password" type="password" autocomplete="new-password"></label>
+    </div>
+    <div class="bar"><span id="gQrzSet" class="dim"></span><button class="b2" id="gTest">Test the login</button>
+      <input class="call" id="gTestCall" value="W1AW" size="8"><span id="gTestOut" class="dim"></span></div>
+    <h3>Receiving and checking</h3>
+    <div class="form" id="gRx">
+      <label>Receive port (UDP and TCP ADIF; 0 = off)<input name="receive_port" inputmode="numeric" size="6"></label>
+      <label>RigDeck check: same contact within (minutes)<input name="match_min" inputmode="numeric" size="4"></label>
+      <label>Web page port<input name="port" inputmode="numeric" size="6"></label>
+    </div>
+    <h3>RigDecks</h3>
+    <div class="dim">The RigDecks whose logs the RigDeck check and RigDeck feed read: a name and the board's address.</div>
+    <div class="wrap"><table id="gBoards"></table></div>
+    <div class="bar"><button class="b2" id="gAdd">Add a RigDeck</button></div>
+    <h3>Our station</h3>
+    <div class="dim">Put on each new contact. When the log has contacts logged by another program, the newest
+      one for the same station call comes first.</div>
+    <div class="form" id="gSt">
+      <label>Station call<input class="call" name="stationcallsign" size="10"></label>
+      <label>Grid<input name="mygridsquare" size="8"></label>
+      <label>Name<input name="myname"></label>
+      <label>Street<input name="mystreet"></label>
+      <label>City<input name="mycity"></label>
+      <label>State<input name="mystate" size="4"></label>
+      <label>County<input name="mycnty" size="14" placeholder="IN,Marion"></label>
+      <label>Postal code<input name="mypostalcode" size="8"></label>
+      <label>Country<input name="mycountry" size="14"></label>
+      <label>DXCC<input name="mydxcc" inputmode="numeric" size="4" placeholder="291"></label>
+      <label>CQ zone<input name="mycqzone" inputmode="numeric" size="3"></label>
+      <label>ITU zone<input name="myituZone" inputmode="numeric" size="3"></label>
+      <label>Latitude<input name="mylat" size="10"></label>
+      <label>Longitude<input name="mylon" size="10"></label>
+      <label>Rig<input name="myrig" size="10"></label>
+      <label>Power W<input name="txpwr" size="5"></label>
+    </div>
+    <div class="bar"><button class="b" id="gSave">Save</button><button class="b2" id="gRestart" hidden>Restart ShackLog</button>
+      <span id="gInfo" class="dim"></span></div>
+  </section>
+</main>
+
+<aside id="det"><button class="b2 x" id="dX">Close</button><div id="dOut"></div></aside>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const api = async (p, q = {}) => { const r = await fetch(p + "?" + new URLSearchParams(q)); const j = await r.json(); if (j.err) throw new Error(j.err); return j; };
+const BANDS = ["160m","80m","60m","40m","30m","20m","17m","15m","12m","10m","6m","4m","2m","70cm"];
+const MODES = ["FT8","FT4","CW","SSB","JT65","JT9","PSK31","RTTY","FM","DATA"];
+for (const b of BANDS) $("sBand").add(new Option(b, b));
+for (const m of MODES) $("sMode").add(new Option(m, m));
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== "p-" + b.dataset.p);
+  if (b.dataset.p === "stats") stats();
+  if (b.dataset.p === "logs") logs();
+  if (b.dataset.p === "feed") feedRx();
+  if (b.dataset.p === "set") settings();
+});
+
+// QSL services shown in the list: S = sent, R = received
+const QS = [["QSL","P"],["EQSL","E"],["LOTW","L"],["QRZCOM","Q"]];
+function qslCell(q) {
+  return QS.map(([k, l]) => { const c = (q || {})[k] || {}; const cls = c.r === "Yes" ? "y" : (c.s === "Yes" ? "r" : "");
+    return `<span class="q ${cls}" title="${k}: sent ${esc(c.s || "-")}, received ${esc(c.r || "-")}">${l}</span>`; }).join("");
+}
+function logTable(rows) {
+  $("tLog").innerHTML = "<thead><tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>kHz</th><th>Sent</th><th>Rcvd</th>" +
+    "<th>Name</th><th>QTH</th><th>Country</th><th>Grid</th><th title='P paper, E eQSL, L LoTW, Q QRZ.com: green received, amber sent'>QSL</th></tr></thead><tbody>" +
+    rows.map(r => `<tr data-id="${r.qsoid}"><td>${esc(r.qsodate.slice(0,16))}</td><td class="c">${esc(r.callsign)}</td><td>${esc(r.band)}</td>` +
+      `<td>${esc(r.mode)}</td><td>${r.freq ? r.freq.toFixed(1) : ""}</td><td>${esc(r.rstsent)}</td><td>${esc(r.rstrcvd)}</td>` +
+      `<td>${esc(r.name)}</td><td>${esc(r.qth)}${r.state ? ", " + esc(r.state) : ""}</td><td>${esc(r.country)}</td>` +
+      `<td>${esc(r.gridsquare)}</td><td>${qslCell(r.qsl)}</td></tr>`).join("") + "</tbody>";
+}
+document.addEventListener("click", e => { const tr = e.target.closest("#aOut tr[data-id]"); if (tr) detail(tr.dataset.id); });
+$("tLog").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) detail(tr.dataset.id); };
+
+async function newest() {
+  $("sInfo").textContent = "…";
+  try { const j = await api("/api/recent", { n: 200 }); logTable(j.rows); $("sInfo").textContent = "newest 200"; }
+  catch (e) { $("sInfo").textContent = e.message; }
+}
+async function search() {
+  const q = { call: $("sCall").value.trim(), band: $("sBand").value, mode: $("sMode").value, from: $("sFrom").value, to: $("sTo").value };
+  if (!q.call && !q.band && !q.mode && !q.from && !q.to) return newest();
+  $("sInfo").textContent = "…";
+  try { const j = await api("/api/search", q); logTable(j.rows);
+    $("sInfo").textContent = j.total + " found" + (j.total > j.shown ? ", newest " + j.shown + " shown" : ""); }
+  catch (e) { $("sInfo").textContent = e.message; }
+}
+$("sGo").onclick = search;
+$("sCall").onkeydown = e => { if (e.key === "Enter") search(); };
+$("sClear").onclick = () => { for (const i of ["sCall","sFrom","sTo"]) $(i).value = ""; $("sBand").value = $("sMode").value = ""; newest(); };
+
+async function detail(id) {
+  $("det").classList.add("on"); $("dOut").innerHTML = "…";
+  try {
+    const { qso } = await api("/api/qso", { id });
+    const conf = Array.isArray(qso.qsoconfirmations) ? qso.qsoconfirmations : [];
+    const refs = Array.isArray(qso.contactreferences) ? qso.contactreferences : [];
+    const skip = new Set(["qsoconfirmations","contactreferences","myreferences","callsign"]);
+    $("dOut").innerHTML = `<h2>${esc(qso.callsign)}</h2><div class="dim">${esc(qso.qsodate)} UTC · ${esc(qso.band)} ${esc(qso.mode)}</div>` +
+      (conf.length ? `<h3>QSL</h3><table><tr><th>Service</th><th>Sent</th><th>Received</th><th>How</th><th>Sent on</th></tr>` +
+        conf.map(c => `<tr><td>${esc(c.CT)}</td><td>${esc(c.S)}</td><td>${esc(c.R)}</td><td>${esc(c.SV || "")}</td><td>${esc((c.SD || "").slice(0,10))}</td></tr>`).join("") + "</table>" : "") +
+      (refs.length ? `<h3>Awards</h3><table><tr><th>Award</th><th>Reference</th></tr>` +
+        refs.filter(r => r.R).map(r => `<tr><td>${esc(r.AC)}</td><td>${esc(r.R)}</td></tr>`).join("") + "</table>" : "") +
+      "<h3>All fields</h3><dl>" + Object.entries(qso).filter(([k]) => !skip.has(k))
+        .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</dd>`).join("") + "</dl>";
+  } catch (e) { $("dOut").textContent = e.message; }
+}
+$("dX").onclick = () => $("det").classList.remove("on");
+document.onkeydown = e => { if (e.key === "Escape") $("det").classList.remove("on"); };
+
+async function worked() {
+  const call = $("wCall").value.trim().toUpperCase(); if (!call) return;
+  $("wOut").textContent = "…";
+  try {
+    const j = await api("/api/worked", { call });
+    if (!j.count) { $("wOut").innerHTML = `<div class="card"><b class="ok">${esc(call)}</b>: not in the log. New one.</div>`; return; }
+    const w = j.who || {};
+    let h = `<div class="card"><b>${esc(call)}</b> ${esc(w.name || "")} <span class="dim">${esc([w.qth, w.state, w.country].filter(Boolean).join(", "))} ${esc(w.gridsquare || "")}</span><br>` +
+      `${j.count} contact${j.count > 1 ? "s" : ""}, first ${j.first}, last ${j.last}</div>`;
+    h += `<div class="wrap"><table class="grid"><tr><th></th>${j.bands.map(b => `<th>${esc(b)}</th>`).join("")}</tr>` +
+      j.modes.map(m => `<tr><th>${esc(m)}</th>${j.bands.map(b => { const g = j.grid[b + "|" + m];
+        return g ? `<td class="w" title="last ${g.last}">${g.n}</td>` : "<td></td>"; }).join("")}</tr>`).join("") + "</table></div>";
+    h += `<p><button class="b2" id="wList">List the contacts</button></p>`;
+    $("wOut").innerHTML = h;
+    $("wList").onclick = () => { document.querySelector('nav button[data-p="log"]').click(); $("sCall").value = call; search(); };
+  } catch (e) { $("wOut").textContent = e.message; }
+}
+$("wGo").onclick = worked;
+$("wCall").onkeydown = e => { if (e.key === "Enter") worked(); };
+
+function saveText(name, text) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+$("cGo").onclick = async () => {
+  $("cInfo").textContent = "reading the RigDecks' logs…"; $("cOut").innerHTML = "";
+  try {
+    const j = await api("/api/check"); $("cWin").textContent = j.window_min; $("cInfo").textContent = "";
+    $("cOut").innerHTML = j.boards.map((b, i) => {
+      if (!b.ok) return `<div class="card"><b>${esc(b.name)}</b> <span class="dim">${esc(b.addr)}</span>: <span class="bad">${esc(b.err)}</span></div>`;
+      const m = b.missing;
+      return `<div class="card"><b>${esc(b.name)}</b> <span class="dim">${esc(b.addr)}</span>: ${b.total} contacts on the RigDeck ` +
+        `<span class="dim">(log ${b.inLog}, archive ${b.inArchive})</span>, ` + (b.archiveErr ? `<span class="bad">${esc(b.archiveErr)}</span>, ` : "") +
+        `<span class="ok">${b.found} in the log</span>, <span class="${m.length ? "bad" : "ok"}">${m.length} not</span>` +
+        (m.length ? ` <button class="b2" data-i="${i}">Save the ${m.length} as ADIF</button>` +
+          `<div class="wrap"><table><tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>MHz</th><th>Grid</th><th>In</th></tr>` +
+          m.slice(0, 500).map(x => `<tr><td>${esc(x.time)}</td><td class="c">${esc(x.call)}</td><td>${esc(x.band)}</td><td>${esc(x.mode)}</td><td>${esc(x.freq)}</td><td>${esc(x.grid)}</td><td class="dim">${esc(x.where)}</td></tr>`).join("") +
+          (m.length > 500 ? `<tr><td colspan="7" class="dim">newest 500 shown; the ADIF file has all ${m.length}</td></tr>` : "") +
+          "</table></div>" : "") + "</div>";
+    }).join("");
+    $("cOut").querySelectorAll("button[data-i]").forEach(btn => btn.onclick = () => {
+      const b = j.boards[+btn.dataset.i];
+      saveText(`missing-${b.name}.adi`, "ShackLog: contacts on " + b.name + " not found in the log\n<ADIF_VER:5>3.1.4 <PROGRAMID:8>ShackLog <EOH>\n" +
+        b.missing.map(x => x.raw).join("\n") + "\n");
+    });
+  } catch (e) { $("cInfo").textContent = e.message; }
+};
+
+$("aGo").onclick = async () => {
+  $("aInfo").textContent = "checking every contact…"; $("aOut").innerHTML = "";
+  try {
+    const j = await api("/api/audit", { window: $("aWin").value, fresh: 1 });
+    $("aInfo").textContent = `${j.contacts.toLocaleString()} contacts checked in ${j.seconds} s (${j.at})`;
+    const st = j.stations.length > 1 ? `<div class="card">Station calls in the log: ${j.stations.map(([k, v]) => `${esc(k)} ${v.toLocaleString()}`).join(" · ")}</div>` : "";
+    $("aOut").innerHTML = st + j.checks.map((c, i) => `<details class="card"${c.count && i < 2 ? " open" : ""}><summary><b>${esc(c.title)}</b>: ` +
+      `<span class="${c.count ? "bad" : "ok"}">${c.count.toLocaleString()}</span> <span class="dim">${esc(c.explain)}</span>` +
+      (c.count ? ` <button class="b2" data-csv="${i}">Save as CSV</button>` : "") + `</summary>` +
+      (c.count ? `<div class="wrap"><table><tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>kHz</th><th>Why</th></tr>` +
+        c.rows.slice(0, 300).map(x => `<tr data-id="${x.qsoid}"><td>${esc(x.qsodate.slice(0,16))}</td><td class="c">${esc(x.callsign)}</td><td>${esc(x.band)}</td><td>${esc(x.mode)}</td><td>${x.freq ? x.freq.toFixed(1) : ""}</td><td class="dim">${esc(x.why)}</td></tr>`).join("") +
+        (c.count > 300 ? `<tr><td colspan="6" class="dim">newest 300 shown; the CSV has ${Math.min(c.count, 1000).toLocaleString()}${c.count > 1000 ? " (the newest 1000)" : ""}</td></tr>` : "") + "</table></div>" : "") + "</details>").join("");
+    $("aOut").querySelectorAll("button[data-csv]").forEach(btn => btn.onclick = ev => {
+      ev.preventDefault(); const c = j.checks[+btn.dataset.csv];
+      const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+      saveText(`audit-${c.key}.csv`, "utc,call,band,mode,khz,why,qsoid\n" + c.rows.map(x => [x.qsodate, x.callsign, x.band, x.mode, x.freq, x.why, x.qsoid].map(q).join(",")).join("\n") + "\n");
+    });
+  } catch (e) { $("aInfo").textContent = e.message; }
+};
+
+async function stats() {
+  try {
+    const j = await api("/api/stats");
+    const bars = (list) => { const mx = Math.max(...list.map(x => x[1]), 1);
+      return `<div class="bars">${list.map(([k, v]) => `<div><span>${esc(k)}</span><i style="width:${Math.max(2, 300 * v / mx)}px"></i><span>${v.toLocaleString()}</span></div>`).join("")}</div>`; };
+    $("stOut").innerHTML = `<div class="card">${j.total.toLocaleString()} contacts with ${j.calls.toLocaleString()} different calls, ${j.first} to ${j.last} UTC</div>` +
+      `<div class="card"><h3>By year</h3>${bars(j.years)}</div><div class="card"><h3>By band</h3>${bars(j.bands.slice(0, 16))}</div>` +
+      `<div class="card"><h3>By mode</h3>${bars(j.modes.slice(0, 12))}</div>`;
+  } catch (e) { $("stOut").textContent = e.message; }
+}
+
+const post = async (p, body, q = {}) => { const r = await fetch(p + "?" + new URLSearchParams(q), { method: "POST", body });
+  const j = await r.json(); if (j.err) throw new Error(j.err); return j; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitJob(j, info) {
+  for (let i = 0; ; i++) { const s = await api("/api/job", { id: j.job });
+    if (s.state === "done") return s.result; if (s.state === "failed") throw new Error(s.err);
+    if (info) info.textContent = "working… " + i + " s"; await sleep(1000); }
+}
+
+// ---- auto fix
+let PLAN = null;
+function planShow(p) {
+  PLAN = p; $("fApply").hidden = !p.groups.length;
+  const n = p.groups.reduce((a, g) => a + g.count, 0);
+  $("fInfo").textContent = n ? `${n.toLocaleString()} to look at (${p.contacts.toLocaleString()} contacts checked in ${p.seconds} s)` : "nothing to fix";
+  $("fOut").innerHTML = p.groups.map((g, gi) => `<details class="card"${g.count < 60 ? " open" : ""}><summary>` +
+    `<input type="checkbox" data-g="${gi}" ${g.group === "sure" ? "checked" : ""}> <b>${esc(g.title)}</b>: ${g.count.toLocaleString()} ` +
+    `<span class="${g.group === "sure" ? "ok" : "bad"}">${g.group === "sure" ? "sure fix" : "guess: check each"}</span></summary>` +
+    `<div class="wrap"><table>` + g.items.slice(0, 1500).map(it => `<tr><td><input type="checkbox" data-it="${it.id}" data-g2="${gi}" ${g.group === "sure" ? "checked" : ""}></td>` +
+      `<td>${it.choices.length > 1 ? `<select data-ch="${it.id}">${it.choices.map(c => `<option value="${c.key}"${c.key === it.choice ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select>` : esc(it.choices[0].label)}</td>` +
+      `<td class="dim" data-id="${it.ids[0]}" style="cursor:pointer">${esc(it.text)}</td></tr>`).join("") +
+    (g.count > 1500 ? `<tr><td colspan="3" class="dim">first 1,500 shown; the group's box applies to all ${g.count.toLocaleString()}</td></tr>` : "") + "</table></div></details>").join("");
+  $("fOut").querySelectorAll("input[data-g]").forEach(cb => cb.onclick = ev => { ev.stopPropagation();
+    $("fOut").querySelectorAll(`input[data-g2="${cb.dataset.g}"]`).forEach(x => x.checked = cb.checked); });
+  $("fOut").querySelectorAll("td[data-id]").forEach(td => td.onclick = () => detail(td.dataset.id));
+}
+$("fGo").onclick = async () => { $("fOut").innerHTML = ""; $("fApply").hidden = true;
+  try { await waitJob(await api("/api/autofix", { fresh: 1 }), $("fInfo")); planShow(await api("/api/autofix")); }
+  catch (e) { $("fInfo").textContent = e.message; } };
+$("fApply").onclick = async () => {
+  const picks = [];
+  PLAN.groups.forEach((g, gi) => { const box = $("fOut").querySelector(`input[data-g="${gi}"]`);
+    g.items.forEach(it => { const cb = $("fOut").querySelector(`input[data-it="${it.id}"]`);
+      const on = cb ? cb.checked : box.checked; const sel = $("fOut").querySelector(`select[data-ch="${it.id}"]`);
+      if (on) picks.push({ id: it.id, choice: sel ? sel.value : it.choice }); }); });
+  if (!picks.length) return;
+  if (!confirm(`Apply ${picks.length.toLocaleString()} fixes? A backup is made first; they can be undone on the Logs page.`)) return;
+  try { const r = await waitJob(await post("/api/autofix", JSON.stringify({ plan: PLAN.id, picks })), $("fInfo"));
+    $("fInfo").textContent = "done: " + Object.entries(r.done).map(([k, v]) => k + " " + v).join(", ") +
+      (r.skipped.length ? `, ${r.skipped.length} skipped` : "") + (r.qrz && Object.keys(r.qrz).length ? " · QRZ.com: " + JSON.stringify(r.qrz) : "");
+    $("fOut").innerHTML = r.skipped.length ? `<div class="card"><b>Skipped</b><br>${r.skipped.map(esc).join("<br>")}</div>` : "";
+    $("fApply").hidden = true;
+  } catch (e) { $("fInfo").textContent = e.message; } };
+
+// ---- add
+for (const b of BANDS) $("nForm").querySelector("[name=band]").add(new Option(b, b));
+for (const m of ["FT8","FT4","CW","SSB","FM","AM","RTTY","PSK31","JT65","JT9","Q65","DATA"]) $("nForm").querySelector("[name=mode]").add(new Option(m, m));
+(() => { const n = new Date(); $("nForm").querySelector("[name=date]").value = n.toISOString().slice(0, 10);
+  $("nForm").querySelector("[name=time]").value = n.toISOString().slice(11, 19); })();
+function formData(dry) { const f = {}; $("nForm").querySelectorAll("[name]").forEach(i => f[i.name] = i.type === "checkbox" ? i.checked : i.value.trim()); f.dry = dry; return f; }
+function rowShow(row) { return "<dl class='card' style='display:grid;grid-template-columns:150px 1fr;gap:2px 10px'>" + Object.entries(row)
+  .filter(([k, v]) => v !== null && v !== "" && v !== 0).map(([k, v]) => `<dt class="dim">${esc(k)}</dt><dd style="margin:0;word-break:break-word">${esc(v)}</dd>`).join("") + "</dl>"; }
+$("nLook").onclick = async () => { $("nInfo").textContent = "…";
+  try { const j = await post("/api/add", JSON.stringify(formData(true)));
+    $("nInfo").textContent = "filled in from: " + j.notes.join(", ") + (j.dupe ? " · ALREADY IN THE LOG" : "");
+    $("nOut").innerHTML = rowShow(j.row); } catch (e) { $("nInfo").textContent = e.message; } };
+$("nSave").onclick = async () => { $("nInfo").textContent = "…";
+  try { const j = await post("/api/add", JSON.stringify(formData(false)));
+    $("nInfo").textContent = j.result === "added" ? "logged (" + j.notes.join(", ") + ")" : j.result + ": " + j.notes.join(", ");
+    if (j.result === "added") { $("nOut").innerHTML = ""; for (const n of ["call","rst_sent","rst_rcvd","grid","name","comment","sig","sig_info"]) $("nForm").querySelector(`[name=${n}]`).value = ""; }
+  } catch (e) { $("nInfo").textContent = e.message; } };
+
+// ---- import
+let IMPTEXT = null;
+$("iCheck").onclick = async () => { const f = $("iFile").files[0]; if (!f) return;
+  IMPTEXT = await f.arrayBuffer(); $("iInfo").textContent = "checking…"; $("iGo").hidden = true;
+  try { const j = await post("/api/import", IMPTEXT);
+    $("iInfo").textContent = Object.entries(j.counts).map(([k, v]) => `${k} ${v}`).join(" · ");
+    $("iGo").hidden = !j.counts.new;
+    $("iOut").innerHTML = `<div class="wrap"><table><tr><th>Date</th><th>Time</th><th>Call</th><th>Band</th><th>Mode</th><th>MHz</th><th></th></tr>` +
+      j.records.slice(0, 2000).map(r => `<tr${r.qsoid ? ` data-id="${r.qsoid}"` : ""}><td>${esc(r.date)}</td><td>${esc(r.time)}</td><td class="c">${esc(r.call)}</td><td>${esc(r.band)}</td>` +
+        `<td>${esc(r.mode)}</td><td>${esc(r.freq)}</td><td class="${r.status === "new" ? "ok" : "dim"}">${esc(r.status)}</td></tr>`).join("") + "</table></div>";
+    $("iOut").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => detail(tr.dataset.id));
+  } catch (e) { $("iInfo").textContent = e.message; } };
+$("iGo").onclick = async () => { if (!IMPTEXT) return; $("iGo").hidden = true;
+  try { const r = await waitJob(await post("/api/import", IMPTEXT, { apply: 1, qrz: $("iQrz").checked ? 1 : 0 }), $("iInfo"));
+    $("iInfo").textContent = `added ${r.added}` + (r.errors.length ? `, ${r.errors.length} not: ${r.errors.slice(0, 5).join("; ")}` : ""); $("iOut").innerHTML = ""; }
+  catch (e) { $("iInfo").textContent = e.message; } };
+
+// ---- RigDeck feed
+async function feedRx() {
+  try { const j = await api("/api/received", { n: 300 });
+    $("fdRx").innerHTML = "<tr><th>Received (UTC)</th><th>From</th><th></th><th>Call</th><th>Contact</th><th>Band</th><th>Result</th><th>Filled from</th></tr>" +
+      j.received.map(e => `<tr${e.qsoid ? ` data-id="${e.qsoid}"` : ""}><td>${esc(e.t)}</td><td>${esc(e.board)}</td><td class="dim">${esc(e.proto)}</td><td class="c">${esc(e.call)}</td>` +
+        `<td>${esc(e.date)} ${esc(e.time)}</td><td>${esc(e.band)}</td><td class="${e.result === "added" ? "ok" : e.result === "error" ? "bad" : "dim"}">${esc(e.result)}</td><td class="dim">${esc((e.notes || []).join(", "))}</td></tr>`).join("");
+    $("fdRx").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => detail(tr.dataset.id));
+  } catch (e) { $("fdRx").innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+}
+$("fdGo").onclick = async () => { $("fdInfo").textContent = "reading the RigDecks…"; $("fdOut").innerHTML = "";
+  try { const j = await api("/api/compare", { days: $("fdDays").value }); $("fdInfo").textContent = "";
+    let h = j.boards.length ? "" : `<div class="card dim">No RigDeck has sent here yet.</div>`;
+    h += j.boards.map(b => `<div class="card"><b>${esc(b.name)}</b> <span class="dim">sending here since ${esc(b.since)} UTC</span>` +
+      (b.err ? ` <span class="bad">${esc(b.err)}</span>` : `: ${b.on_board} contacts on the RigDeck, <span class="${b.received === b.on_board ? "ok" : "bad"}">${b.received} received</span>, ` +
+      `<span class="${b.in_log === b.on_board ? "ok" : "bad"}">${b.in_log} in the log</span> <span class="dim">(written by ${Object.entries(b.by).map(([k, v]) => k + " " + v).join(", ") || "-"})</span>` +
+      (b.problems.length ? `<table><tr><th>UTC</th><th>Call</th><th>Band</th><th>Received</th><th>In the log</th></tr>` + b.problems.map(p =>
+        `<tr><td>${esc(p.time)}</td><td class="c">${esc(p.call)}</td><td>${esc(p.band)}</td><td class="${p.received ? "ok" : "bad"}">${p.received ? "yes" : "no"}</td>` +
+        `<td class="${p.in_log === 1 ? "ok" : "bad"}">${p.in_log === 1 ? "yes" : p.in_log ? p.in_log + " times" : "no"}</td></tr>`).join("") + "</table>" : "")) + "</div>").join("");
+    const S = j.fill.ShackLog, L = j.fill.other;
+    h += `<div class="card"><b>How full the records are</b> <span class="dim">(last ${j.days} days: ShackLog ${S.n}, other programs ${L.n} contacts; % with the field filled)</span>` +
+      `<table><tr><th>Field</th><th>ShackLog</th><th>Other programs</th></tr>` + j.cols.map(c => { const a = S.cols[c], b = L.cols[c];
+        const bad = a !== null && b !== null && a + 10 < b;
+        return `<tr><td>${esc(c)}</td><td class="${bad ? "bad" : ""}">${a === null ? "-" : a + "%"}</td><td>${b === null ? "-" : b + "%"}</td></tr>`; }).join("") + "</table></div>";
+    $("fdOut").innerHTML = h; feedRx();
+  } catch (e) { $("fdInfo").textContent = e.message; } };
+
+// ---- logs
+async function logs() {
+  try { const e = await api("/api/logs", { level: $("lLevel").value, n: 500 });
+    $("lEv").innerHTML = "<tr><th>UTC</th><th></th><th>From</th><th>What</th></tr>" + e.events.map(x =>
+      `<tr><td>${esc(x.t)}</td><td class="lv-${x.level}">${esc(x.level)}</td><td class="dim">${esc(x.src)}</td><td class="msg">${esc(x.msg)}</td></tr>`).join("");
+    $("lInfo").textContent = e.events.length + " shown";
+    const j = await api("/api/journal");
+    $("lJ").innerHTML = "<tr><th>UTC</th><th>By</th><th>What</th><th>Changes</th><th>Calls</th><th></th></tr>" + j.batches.map(b =>
+      `<tr><td>${esc(b.t)}</td><td>${esc(b.by)}</td><td class="msg">${esc(b.why.slice(0, 160))}</td><td>${Object.entries(b.ops).map(([k, v]) => k + " " + v).join(", ")}</td>` +
+      `<td class="dim">${esc(b.calls.join(" "))}</td><td>${b.undone ? `<span class="dim">undone</span>` : `<button class="b2" data-undo="${esc(b.batch)}">Undo</button>`}</td></tr>`).join("");
+    $("lJ").querySelectorAll("button[data-undo]").forEach(btn => btn.onclick = async () => {
+      if (!confirm("Undo this batch of changes? A backup is made first.")) return;
+      try { const r = await waitJob(await post("/api/undo", JSON.stringify({ batch: btn.dataset.undo })), $("lInfo"));
+        $("lInfo").textContent = `undone: ${r.undone} changes`; logs(); } catch (e) { $("lInfo").textContent = e.message; } });
+    $("lB").innerHTML = j.backups.map(b => `${esc(b.name)} (${b.mb} MB)`).join("<br>") || "none yet";
+  } catch (e) { $("lInfo").textContent = e.message; }
+}
+$("lGo").onclick = logs; $("lLevel").onchange = logs;
+
+async function status() {
+  try { const s = await api("/api/status"); $("fdPort").textContent = s.receive_port || "off";
+    $("st").innerHTML = esc(`${s.contacts.toLocaleString()} contacts · v${s.version}`) +
+      (s.receive_port ? esc(` · receiving on ${s.receive_port}`) : "") + (s.qrz_upload ? " · QRZ upload" : "") +
+      (s.qrz_lookup ? (s.qrz_lookup_err ? ` · <span class="bad">QRZ lookup: ${esc(s.qrz_lookup_err)}</span>` : " · QRZ lookup") : "") +
+      (s.recent_errors ? ` · <span class="bad">${s.recent_errors} errors (Logs)</span>` : "") + (s.error ? ` · <span class="bad">database: ${esc(s.error)} (Settings)</span>` : ""); }
+  catch (e) { $("st").textContent = "server not answering"; }
+}
+// ---------------------------------------------------------------- Settings
+function boardRow(b) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input name="bn" value="${esc(b.name)}" size="14"></td><td><input name="ba" value="${esc(b.addr)}" size="16"></td>` +
+    `<td><button class="b2">Remove</button></td>`;
+  tr.querySelector("button").onclick = () => tr.remove();
+  $("gBoards").append(tr);
+}
+async function settings() {
+  try {
+    const g = await api("/api/settings");
+    $("gFile").textContent = g.page_conf; $("gBase").textContent = g.conf_path;
+    for (const n of ["qrz_api_key", "qrz_password", "db_password"]) { const i = document.querySelector(`#p-set [name=${n}]`); i.value = ""; i.placeholder = g[n].set ? "set (unchanged)" : "not set"; }
+    for (const n of ["qrz_user", "receive_port", "match_min", "port", "db_host", "db_port", "db_user", "db_database"]) document.querySelector(`#p-set [name=${n}]`).value = g[n];
+    $("gSt").querySelectorAll("[name]").forEach(i => i.value = g.station[i.name] || "");
+    $("gQrzSet").textContent = (g.qrz_api_key.set ? "Uploads on" : "Uploads off (no key)") + " · " + (g.qrz_user && g.qrz_password.set ? "lookups on" : "lookups off (no login)");
+    $("gBoards").innerHTML = "<tr><th>Name</th><th>Address</th><th></th></tr>";
+    g.boards.forEach(boardRow);
+    $("gInfo").textContent = "";
+  } catch (e) { $("gInfo").textContent = e.message; }
+}
+$("gAdd").onclick = () => boardRow({name: "", addr: ""});
+$("gSave").onclick = async () => {
+  const f = {};
+  document.querySelectorAll("#gDb [name], #gQrz [name], #gRx [name]").forEach(i => { if (i.type !== "password" || i.value) f[i.name] = i.value.trim(); });
+  f.station = {}; $("gSt").querySelectorAll("[name]").forEach(i => f.station[i.name] = i.value.trim());
+  f.boards = [...$("gBoards").querySelectorAll("tr")].filter(tr => tr.querySelector("input"))
+    .map(tr => ({name: tr.querySelector("[name=bn]").value.trim(), addr: tr.querySelector("[name=ba]").value.trim()}));
+  $("gInfo").textContent = "saving…";
+  try {
+    const r = await (await fetch("/api/settings", {method: "POST", body: JSON.stringify(f)})).json();
+    if (r.err) throw new Error(r.err);
+    $("gInfo").textContent = r.changed.length ? "Saved: " + r.changed.join(", ") + (r.restart ? ". The ports change after a restart." : ".") : "Nothing changed.";
+    $("gRestart").hidden = !r.restart;
+    if (r.changed.length) { const msg = $("gInfo").textContent; await settings(); $("gInfo").textContent = msg; status(); }
+  } catch (e) { $("gInfo").textContent = "Not saved: " + e.message; }
+};
+function dbForm() { const f = {}; $("gDb").querySelectorAll("[name]").forEach(i => { if (i.value.trim()) f[i.name] = i.value.trim(); }); return f; }
+const postJ = async (p, f) => { const r = await (await fetch(p, {method: "POST", body: JSON.stringify(f)})).json(); if (r.err) throw new Error(r.err); return r; };
+$("gDbTest").onclick = async () => {
+  $("gDbOut").textContent = "connecting…";
+  try { const r = await postJ("/api/dbtest", dbForm());
+    $("gDbOut").innerHTML = (r.ok ? "" : "<span class='bad'>") + esc(`${r.user}@${r.host}:${r.port}/${r.database}${r.server ? " (" + r.server + ")" : ""}: ${r.msg}`) + (r.ok ? "" : "</span>");
+    if (r.ok === false && r.msg.includes("created")) $("gNew").open = true; }
+  catch (e) { $("gDbOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+};
+$("gDbNew").onclick = async () => {
+  const f = dbForm(); f.admin_user = $("gAu").value.trim(); f.admin_password = $("gAp").value; f.make_user = $("gMk").checked;
+  if (!confirm(`Create database ${f.db_database || "(saved name)"} on ${f.db_host || "(saved host)"}?`)) return;
+  $("gDbNewOut").textContent = "creating…";
+  try { const r = await postJ("/api/dbcreate", f); $("gAp").value = "";
+    $("gDbNewOut").textContent = "Made: " + r.steps.join("; ") + ". Settings saved; restart ShackLog to use it.";
+    $("gRestart").hidden = false; }
+  catch (e) { $("gDbNewOut").innerHTML = `<span class="bad">Not created: ${esc(e.message)}</span>`; }
+};
+$("gTest").onclick = async () => {
+  $("gTestOut").textContent = "asking QRZ.com…";
+  try { const r = await (await fetch("/api/qrztest", {method: "POST", body: JSON.stringify({call: $("gTestCall").value.trim()})})).json();
+    $("gTestOut").innerHTML = r.ok ? esc(r.msg) : `<span class="bad">${esc(r.msg || r.err)}</span>`; status(); }
+  catch (e) { $("gTestOut").textContent = e.message; }
+};
+$("gRestart").onclick = async () => {
+  if (!confirm("Restart ShackLog now? It is away for about 10 seconds.")) return;
+  const port = document.querySelector("#p-set [name=port]").value.trim();
+  await fetch("/api/restart", {method: "POST", body: "{}"});
+  $("gInfo").textContent = "restarting…"; $("gRestart").hidden = true;
+  setTimeout(() => { if (port && port !== location.port) location.port = port; else location.reload(); }, 10000);
+};
+
+status(); setInterval(status, 30000); newest();
+</script>
+</body>
+</html>
