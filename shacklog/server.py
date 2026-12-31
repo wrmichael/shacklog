@@ -32,7 +32,7 @@ import pymysql  # noqa: E402
 if __name__ == "__main__":                 # the other modules "import server": the same module, not a second copy
     sys.modules.setdefault("server", sys.modules["__main__"])
 
-VERSION = "0.4.2"
+VERSION = "0.5"
 HERE = os.path.dirname(os.path.abspath(__file__))
 if os.name == "nt":                     # Windows: settings and state under ProgramData
     _BASE = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ShackLog")
@@ -86,6 +86,10 @@ def load_conf():
         "qrz_password": c.get("qrz", "password", fallback=""),
         "receive_port": c.getint("receive", "port", fallback=0),
         "station": {k: v for k, v in c.items("station")} if c.has_section("station") else {},
+        "publish_repo": c.get("publish", "repo", fallback=""),
+        "publish_token": c.get("publish", "token", fallback=""),
+        "publish_every": c.getint("publish", "minutes", fallback=15),
+        "publish_title": c.get("publish", "title", fallback=""),
     }
 
 
@@ -799,7 +803,9 @@ SETTINGS = {"qrz_api_key": ("qrz", "api_key", "secret", True), "qrz_user": ("qrz
             "receive_port": ("receive", "port", "int", False), "port": ("web", "port", "int", False),
             "db_host": ("db", "host", "str", False), "db_port": ("db", "port", "int", False),
             "db_user": ("db", "user", "str", False), "db_password": ("db", "password", "secret", False),
-            "db_database": ("db", "database", "name", False)}
+            "db_database": ("db", "database", "name", False),
+            "publish_repo": ("publish", "repo", "repo", True), "publish_token": ("publish", "token", "secret", True),
+            "publish_every": ("publish", "minutes", "int", True), "publish_title": ("publish", "title", "str", True)}
 # our own station, for a log with no contacts from another program to copy it from (those come first)
 STATION = ("stationcallsign", "mygridsquare", "myname", "mystreet", "mycity", "mystate", "mycnty", "mypostalcode",
            "mycountry", "mydxcc", "mycqzone", "myituZone", "mylat", "mylon", "myrig", "txpwr")
@@ -869,6 +875,8 @@ def post_settings(body):
                 raise ValueError("%s.%s must be a number, 0 to 65535" % (sec, key))
             if name in ("port", "db_port") and int(v) == 0:
                 raise ValueError("%s.%s cannot be 0" % (sec, key))
+        if kind == "repo" and v and not re.match(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$", v):
+            raise ValueError("Publish repository: owner/name, for example AC9HP/log")
         if kind == "name" and not re.match(r"^[A-Za-z0-9_]{1,64}$", v):
             raise ValueError("database name: letters, digits and _ only")
         new = int(v) if kind == "int" else v
@@ -927,6 +935,24 @@ def post_settings(body):
             lookup.QRZX.key, lookup.QRZX.err, lookup.QRZX.cache = "", "", {}
         event("info", "settings", "settings changed: " + ", ".join(changed) + (" (after a restart)" if restart else ""))
     return {"changed": changed, "restart": restart}
+
+
+# ---------------------------------------------------------------- publish: a read-only copy on GitHub Pages
+def api_publish(q):
+    import publish
+    st = publish.status()
+    st["repo"] = CONF["publish_repo"]
+    st["site"] = publish.site_url(CONF["publish_repo"]) if CONF["publish_repo"] else ""
+    st["token_set"] = bool(CONF["publish_token"])
+    st["every"] = CONF["publish_every"]
+    return st
+
+
+def post_publish(body):
+    import publish
+    if not CONF["publish_repo"] or not CONF["publish_token"]:
+        raise ValueError("Set the repository and the token first, and Save")
+    return job("publish", publish.run, "by hand")
 
 
 # ---------------------------------------------------------------- the database: test, create
@@ -1171,12 +1197,14 @@ API = {"/api/recent": api_recent, "/api/search": api_search, "/api/worked": api_
        "/api/stats": api_stats, "/api/check": api_check, "/api/status": api_status, "/api/audit": api_audit,
        "/api/job": api_job, "/api/autofix": api_autofix, "/api/logs": api_logs, "/api/journal": api_journal,
        "/api/batch": api_batch, "/api/received": api_received, "/api/compare": api_compare,
-       "/api/backups": api_backups, "/api/settings": api_settings}
+       "/api/backups": api_backups, "/api/settings": api_settings,
+       "/api/publish": lambda q: api_publish(q)}
 POST = {"/api/add": lambda body, q: post_add(body), "/api/import": post_import,
         "/api/autofix": lambda body, q: post_autofix(body), "/api/undo": lambda body, q: post_undo(body),
         "/api/settings": lambda body, q: post_settings(body), "/api/qrztest": lambda body, q: post_qrztest(body),
         "/api/restart": lambda body, q: post_restart(body), "/api/dbtest": lambda body, q: post_dbtest(body),
-        "/api/dbcreate": lambda body, q: post_dbcreate(body)}
+        "/api/dbcreate": lambda body, q: post_dbcreate(body),
+        "/api/publish": lambda body, q: post_publish(body)}
 
 
 # ---------------------------------------------------------------- web server
@@ -1247,6 +1275,8 @@ def main():
     threading.Thread(target=lookup.CTY.load, daemon=True).start()
     qrzlog.start()
     intake.start()
+    import publish
+    threading.Thread(target=publish.loop, daemon=True).start()
     srv = ThreadingHTTPServer((CONF["bind"], CONF["port"]), H)
     event("info", "server", "ShackLog %s on %s:%d" % (VERSION, CONF["bind"], CONF["port"]))
     srv.serve_forever()

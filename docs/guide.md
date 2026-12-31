@@ -136,6 +136,32 @@ New contacts carry the program name `ShackLog`.
 
 With a QRZ.com API key, each new contact is then uploaded to your QRZ.com logbook and marked as sent there.
 
+## Publishing a read-only copy
+
+ShackLog can keep a public, read-only copy of the log on GitHub Pages: a web site anyone can open with no login.
+Visitors can look up a callsign ("Are you in the log?"), and see the latest contacts, contacts by band, mode and
+year, and the DXCC entities worked and confirmed (LoTW or QSL card). Your home network stays closed: ShackLog
+sends the files to GitHub, and GitHub serves them.
+
+What goes out: call, date and time (UTC), band, mode, country, DXCC entity, and whether the contact is confirmed.
+No names, addresses, e-mail, notes or QSL details. Contacts with no date are left out.
+
+To set it up:
+
+1. On GitHub, make a new **public** repository, for example `log`.
+2. In the repository's Settings, Pages: "Deploy from a branch", branch `main`, folder `/ (root)`. (GitHub may
+   only offer this after the first publish; come back to it then.)
+3. Make a token that can write to that repository only: GitHub, Settings, Developer settings, Personal access
+   tokens, **Fine-grained tokens**, Generate new token. Repository access: "Only select repositories", the new
+   one. Permissions: **Contents: Read and write**. Copy the token.
+4. In ShackLog, Settings, Publish: the repository as `owner/name`, the token, how often (minutes), and a title if
+   you want one. Save, then **Publish now**.
+
+The first publish uploads everything and takes a few minutes. After that ShackLog publishes on its own when the
+log has changed (every 15 minutes unless you set another number; 0 = only with Publish now), and sends only the
+files that changed. The site is at `https://<owner>.github.io/<name>/`. A link with a call on the end,
+`https://<owner>.github.io/<name>/#W1AW`, opens with that call looked up.
+
 ## Backups, undo and restoring
 - **Automatic backups** of the log table go to the backups folder: `/var/lib/shacklog/backups` on Linux,
   `C:\ProgramData\ShackLog\state\backups` on Windows. One is made before the first change each day, and one before

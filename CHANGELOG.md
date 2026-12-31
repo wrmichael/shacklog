@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5 (2026-12-31)
+- **Publish**: a read-only copy of the log on GitHub Pages, for anyone to see with no login. It has a callsign
+  lookup, the latest contacts, bands, modes, years, and DXCC entities worked and confirmed. Only call, time, band,
+  mode, country, DXCC and confirmed go out. ShackLog writes the files through GitHub's API with a token for that
+  one repository; no git needed. After the first upload it sends only what changed, every 15 minutes when the log
+  has changed. Settings, Publish; see the guide.
+
 ## 0.4.2 (2026-12-31)
 - **The page's default port is now 7373** (was 8073; "73" is radio shorthand for best regards). New installs and the
   example settings use it. An existing install keeps the port in its settings; change it on the Settings page (Port).

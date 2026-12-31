@@ -209,6 +209,18 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;color:var(--dim)}
     </div>
     <div class="bar"><span id="gQrzSet" class="dim"></span><button class="b2" id="gTest">Test the login</button>
       <input class="call" id="gTestCall" value="W1AW" size="8"><span id="gTestOut" class="dim"></span></div>
+    <h3>Publish (a read-only copy for anyone to see)</h3>
+    <div class="dim">A web site anyone can open with no login: look up a callsign, latest contacts, bands, modes,
+      DXCC entities. It goes to a GitHub repository with GitHub Pages; only call, time, band, mode, country and
+      confirmed go out. The token: GitHub, Settings, Developer settings, Fine-grained tokens, only that repository,
+      Contents: Read and write.</div>
+    <div class="form" id="gPub">
+      <label>Repository (owner/name)<input name="publish_repo" size="22" placeholder="N0CALL/log" autocomplete="off"></label>
+      <label>Token<input name="publish_token" type="password" autocomplete="off" size="24"></label>
+      <label>Every (minutes, when the log changed; 0 = by hand)<input name="publish_every" inputmode="numeric" size="4"></label>
+      <label>Title<input name="publish_title" size="22" placeholder="N0CALL log"></label>
+    </div>
+    <div class="bar"><button class="b2" id="gPubNow">Publish now</button><span id="gPubOut" class="dim"></span></div>
     <h3>Receiving and checking</h3>
     <div class="form" id="gRx">
       <label>Receive port (UDP and TCP ADIF; 0 = off)<input name="receive_port" inputmode="numeric" size="6"></label>
@@ -541,19 +553,26 @@ async function settings() {
   try {
     const g = await api("/api/settings");
     $("gFile").textContent = g.page_conf; $("gBase").textContent = g.conf_path;
-    for (const n of ["qrz_api_key", "qrz_password", "db_password"]) { const i = document.querySelector(`#p-set [name=${n}]`); i.value = ""; i.placeholder = g[n].set ? "set (unchanged)" : "not set"; }
-    for (const n of ["qrz_user", "receive_port", "match_min", "port", "db_host", "db_port", "db_user", "db_database"]) document.querySelector(`#p-set [name=${n}]`).value = g[n];
+    for (const n of ["qrz_api_key", "qrz_password", "db_password", "publish_token"]) { const i = document.querySelector(`#p-set [name=${n}]`); i.value = ""; i.placeholder = g[n].set ? "set (unchanged)" : "not set"; }
+    for (const n of ["qrz_user", "receive_port", "match_min", "port", "db_host", "db_port", "db_user", "db_database", "publish_repo", "publish_every", "publish_title"]) document.querySelector(`#p-set [name=${n}]`).value = g[n];
     $("gSt").querySelectorAll("[name]").forEach(i => i.value = g.station[i.name] || "");
     $("gQrzSet").textContent = (g.qrz_api_key.set ? "Uploads on" : "Uploads off (no key)") + " · " + (g.qrz_user && g.qrz_password.set ? "lookups on" : "lookups off (no login)");
     $("gBoards").innerHTML = "<tr><th>Name</th><th>Address</th><th></th></tr>";
     g.boards.forEach(boardRow);
     $("gInfo").textContent = "";
+    pubShow(await api("/api/publish"));
   } catch (e) { $("gInfo").textContent = e.message; }
+}
+function pubShow(p) {
+  const site = p.site ? ` <a href="${esc(p.site)}" target="_blank" rel="noopener">${esc(p.site)}</a>` : "";
+  $("gPubOut").innerHTML = !p.t ? (p.repo ? "Not published yet." + site : "") :
+    p.ok ? `Published ${esc(p.t)} UTC: ${p.contacts} contacts, ${p.changed} file(s) changed.` + site
+         : `<span class="bad">Not published (${esc(p.t)} UTC): ${esc(p.error)}</span>`;
 }
 $("gAdd").onclick = () => boardRow({name: "", addr: ""});
 $("gSave").onclick = async () => {
   const f = {};
-  document.querySelectorAll("#gDb [name], #gQrz [name], #gRx [name]").forEach(i => { if (i.type !== "password" || i.value) f[i.name] = i.value.trim(); });
+  document.querySelectorAll("#gDb [name], #gQrz [name], #gPub [name], #gRx [name]").forEach(i => { if (i.type !== "password" || i.value) f[i.name] = i.value.trim(); });
   f.station = {}; $("gSt").querySelectorAll("[name]").forEach(i => f.station[i.name] = i.value.trim());
   f.boards = [...$("gBoards").querySelectorAll("tr")].filter(tr => tr.querySelector("input"))
     .map(tr => ({name: tr.querySelector("[name=bn]").value.trim(), addr: tr.querySelector("[name=ba]").value.trim()}));
@@ -583,6 +602,17 @@ $("gDbNew").onclick = async () => {
     $("gDbNewOut").textContent = "Made: " + r.steps.join("; ") + ". Settings saved; restart ShackLog to use it.";
     $("gRestart").hidden = false; }
   catch (e) { $("gDbNewOut").innerHTML = `<span class="bad">Not created: ${esc(e.message)}</span>`; }
+};
+$("gPubNow").onclick = async () => {
+  $("gPubOut").textContent = "building and uploading… (the first time takes a few minutes)";
+  try {
+    const r = await postJ("/api/publish", {});
+    for (;;) {
+      await new Promise(ok => setTimeout(ok, 3000));
+      const j = await api("/api/job", {id: r.job});
+      if (j.state !== "running") { pubShow(await api("/api/publish")); break; }
+    }
+  } catch (e) { $("gPubOut").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
 };
 $("gTest").onclick = async () => {
   $("gTestOut").textContent = "asking QRZ.com…";

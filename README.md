@@ -25,6 +25,9 @@ as it is logged, but it works as a logbook on its own too.
   grids. Auto fix shows a plan first. Sure fixes are ticked; guesses are not, and each comes with its choices.
 - **RigDeck check and RigDeck feed**: compare each RigDeck's own log with what reached the logbook, and save what
   is missing as ADIF.
+- **Publish a read-only copy for anyone to see**, with no login: a small web site on GitHub Pages where people
+  look themselves up, and see the latest contacts, bands, modes and DXCC entities. Only call, time, band, mode,
+  country and confirmed go out, and nothing at home is opened to the internet.
 - **Stats**, and a **Logs** page: errors, and every change made to the log, each with an Undo button.
 - **Settings page** for everything: the database, QRZ.com, ports, your RigDecks and your station.
 

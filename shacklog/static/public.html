@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log</title>
+<meta name="description" content="Amateur radio log: look up a contact, contacts by band and mode, DXCC entities worked and confirmed.">
+<style>
+:root{--bg:#0e1419;--pan:#151e25;--line:#22303a;--txt:#e3eaef;--dim:#8a9aa6;--acc:#f2b84b;--ok:#4cc38a;--bar:#2f7fbf}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f8;--pan:#fff;--line:#dde3e8;--txt:#17212a;--dim:#5d6b76;--acc:#b07400;--ok:#17834f;--bar:#2f7fbf}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:28px 20px 8px;max-width:1100px;margin:auto}
+h1{margin:0;font-size:34px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+h2{font-size:19px;margin:0 0 12px}
+.sub{color:var(--dim);font-size:14px}
+main{max-width:1100px;margin:auto;padding:8px 20px 40px;display:grid;gap:18px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:18px}
+.look{display:flex;gap:10px;flex-wrap:wrap}
+.look input{flex:1;min-width:200px;font:inherit;font-size:20px;padding:10px 14px;border-radius:8px;border:1px solid var(--line);
+  background:var(--bg);color:var(--txt);text-transform:uppercase;letter-spacing:1px}
+.look button{font:inherit;font-size:18px;padding:10px 22px;border-radius:8px;border:0;background:var(--acc);color:#111;cursor:pointer}
+#res{margin-top:14px}
+.big{font-size:20px;margin:6px 0 10px}
+.yes{color:var(--ok)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile b{display:block;font-size:26px;color:var(--acc);font-variant-numeric:tabular-nums}
+.tile b.s{font-size:20px;line-height:31px}
+.tile span{color:var(--dim);font-size:13px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--dim);font-weight:600;font-size:13px}
+.scroll{overflow:auto;max-height:520px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:760px){.two{grid-template-columns:1fr}h1{font-size:28px}}
+.bars div{display:grid;grid-template-columns:70px 1fr 80px;gap:10px;align-items:center;margin:4px 0;font-size:14px}
+.bars i{display:block;height:14px;border-radius:7px;background:var(--bar)}
+.bars em{font-style:normal;color:var(--dim);text-align:right}
+.chip{display:inline-block;font-size:12px;padding:1px 6px;margin:1px;border-radius:5px;border:1px solid var(--line);color:var(--dim)}
+.chip.c{border-color:var(--ok);color:var(--ok)}
+.filter{font:inherit;padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--txt);margin-bottom:10px;width:100%;max-width:320px}
+footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Log</h1>
+  <div class="sub" id="upd">Loading ...</div>
+</header>
+<main>
+  <section class="card">
+    <h2>Are you in the log?</h2>
+    <form class="look" id="lf">
+      <input id="call" placeholder="Your callsign" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Callsign">
+      <button>Look up</button>
+    </form>
+    <div id="res"></div>
+  </section>
+  <section class="card"><div class="tiles" id="tiles"></div></section>
+  <section class="card">
+    <h2>Latest contacts</h2>
+    <div class="scroll" style="max-height:360px"><table id="recent"></table></div>
+  </section>
+  <div class="two">
+    <section class="card"><h2>Bands</h2><div class="bars" id="bands"></div></section>
+    <section class="card"><h2>Modes</h2><div class="bars" id="modes"></div></section>
+  </div>
+  <section class="card">
+    <h2 id="dxh">DXCC entities</h2>
+    <input class="filter" id="dxf" placeholder="Filter by country" aria-label="Filter by country">
+    <div class="sub" style="margin-bottom:8px">Bands worked; <span class="chip c">green</span> = confirmed (LoTW or QSL card).</div>
+    <div class="scroll"><table id="dx"></table></div>
+  </section>
+  <section class="card"><h2>Contacts by year</h2><div class="bars" id="years"></div></section>
+</main>
+<footer>Read-only copy of the log, published by <a href="https://github.com/wrmichael/shacklog" style="color:inherit">ShackLog</a>. Times in UTC.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=n=>Number(n).toLocaleString("en-US");
+let S=null;const cache={};
+function bars(el,rows){const m=Math.max(1,...rows.map(r=>r[1]));
+  el.innerHTML=rows.map(r=>`<div><span>${esc(r[0]||"?")}</span><i style="width:${Math.max(1,r[1]/m*100)}%"></i><em>${num(r[1])}</em></div>`).join("");}
+function dxTable(){const f=$("dxf").value.trim().toLowerCase();
+  const rows=S.dxcc.list.filter(e=>!f||e[0].toLowerCase().includes(f));
+  $("dx").innerHTML="<tr><th>Entity</th><th>Bands</th></tr>"+rows.map(e=>`<tr><td>${esc(e[0])}</td><td style="white-space:normal">${
+    e[1].map(b=>`<span class="chip${e[2].includes(b)?" c":""}">${esc(b)}</span>`).join("")}</td></tr>`).join("");}
+async function load(){
+  try{S=await (await fetch("data/summary.json",{cache:"no-cache"})).json();}catch(e){$("upd").textContent="Could not load the log.";return;}
+  const st=S.station||"";document.title=S.title;
+  $("title").innerHTML=st&&S.title.startsWith(st)?`<span>${esc(st)}</span>${esc(S.title.slice(st.length))}`:esc(S.title);
+  $("upd").textContent=`Updated ${S.updated}. ${num(S.total)} contacts since ${S.first.slice(0,10)}.`;
+  const t=[["Contacts",S.total],["Stations",S.calls],["Confirmed",S.confirmed],["DXCC worked",S.dxcc.worked],["DXCC confirmed",S.dxcc.confirmed],["Last contact",S.last.slice(0,10)]];
+  $("tiles").innerHTML=t.map(x=>`<div class="tile"><b${typeof x[1]==="number"?"":' class="s"'}>${typeof x[1]==="number"?num(x[1]):esc(x[1])}</b><span>${x[0]}</span></div>`).join("");
+  $("recent").innerHTML="<tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>Country</th></tr>"+
+    S.recent.map(r=>`<tr><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("");
+  bars($("bands"),S.bands);bars($("modes"),S.modes.slice(0,12));bars($("years"),S.years.map(y=>[String(y[0]),y[1]]));
+  $("dxh").textContent=`DXCC entities: ${S.dxcc.worked} worked, ${S.dxcc.confirmed} confirmed`;dxTable();
+  const q=new URLSearchParams(location.search).get("call")||location.hash.slice(1);if(q){$("call").value=q;look();}
+}
+function key(c){return (c.slice(0,2).toUpperCase().replace(/[^A-Z0-9]/g,"_")+"__").slice(0,2);}
+async function look(){
+  const c=$("call").value.trim().toUpperCase().replace(/\s+/g,"");if(!c)return;
+  const k=key(c);$("res").textContent="Looking ...";
+  if(!cache[k]){try{const r=await fetch(`data/c/${k}.json`,{cache:"no-cache"});cache[k]=r.ok?await r.json():{};}catch(e){cache[k]={};}}
+  const g=cache[k];const hits=Object.keys(g).filter(x=>x===c||x.startsWith(c+"/")).sort();
+  history.replaceState(null,"","#"+encodeURIComponent(c));
+  if(!hits.length){$("res").innerHTML=`<div class="big">${esc(c)} is not in the log.</div><div class="sub">The log is updated every few minutes; a contact from just now may not be here yet.</div>`;return;}
+  const rows=[];hits.forEach(h=>g[h].forEach(q=>rows.push([h,...q])));rows.sort((a,b)=>b[1].localeCompare(a[1]));
+  const cf=rows.filter(r=>r[4]).length;
+  $("res").innerHTML=`<div class="big"><b>${esc(c)}</b>: ${rows.length} contact${rows.length>1?"s":""}${cf?`, <span class="yes">${cf} confirmed</span>`:""}</div>`+
+    `<div class="scroll" style="max-height:340px"><table><tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>Confirmed</th></tr>${
+    rows.map(r=>`<tr><td>${esc(r[1])}</td><td>${esc(r[0])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]?'<span class="yes">&#10003;</span>':""}</td></tr>`).join("")}</table></div>`;
+}
+$("lf").onsubmit=e=>{e.preventDefault();look();};
+$("dxf").oninput=dxTable;
+load();
+</script>
+</body>
+</html>
