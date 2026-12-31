@@ -2,9 +2,9 @@
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 # Needs Python 3.9 or newer from python.org (installed for all users, or at least not the Microsoft Store one).
 # Program: %ProgramFiles%\ShackLog. Settings and state (passwords, backups): %ProgramData%\ShackLog, readable only by
-# SYSTEM and Administrators. Runs at boot as the "ShackLog" scheduled task (as SYSTEM). Then open http://localhost:8073/,
+# SYSTEM and Administrators. Runs at boot as the "ShackLog" scheduled task (as SYSTEM). Then open http://localhost:7373/,
 # Settings, and give the database (or create one there).
-param([string]$Python = "", [int]$WebPort = 8073, [int]$ReceivePort = 2333)
+param([string]$Python = "", [int]$WebPort = 7373, [int]$ReceivePort = 2333)
 $ErrorActionPreference = "Stop"
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(

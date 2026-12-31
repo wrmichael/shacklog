@@ -1,6 +1,6 @@
 # Installing ShackLog
 
-ShackLog is a small Python program. It runs as a background service and serves its page on port 8073. You need:
+ShackLog is a small Python program. It runs as a background service and serves its page on port 7373. You need:
 
 - **A computer that stays on:** Linux (Debian, Ubuntu, Raspberry Pi OS), or Windows 10 / 11.
 - **Python 3.9 or newer.**
@@ -54,7 +54,7 @@ Its state is kept in `/var/lib/shacklog`: the Settings page's settings, the back
 event log.
 
 ### 3. Open the page
-`http://<this computer's address>:8073/`. On the computer itself: `http://localhost:8073/`.
+`http://<this computer's address>:7373/`. On the computer itself: `http://localhost:7373/`.
 
 Go on to [First start](#first-start-the-settings-page).
 
@@ -85,7 +85,7 @@ The installer does the following:
 - copies ShackLog to `C:\Program Files\ShackLog`, with PyMySQL beside it (your Python install is not changed);
 - keeps the settings, backups and journal in `C:\ProgramData\ShackLog`, which only Administrators and the system
   can read, because it holds passwords;
-- opens ports 8073 (the page) and 2333 (receiving ADIF) in Windows Firewall, for private networks only;
+- opens ports 7373 (the page) and 2333 (receiving ADIF) in Windows Firewall, for private networks only;
 - runs ShackLog at boot as the scheduled task "ShackLog", which starts it again after a restart or a crash.
 
 The program's output is in `C:\ProgramData\ShackLog\state\shacklog.log`.
@@ -101,7 +101,7 @@ another logger), choose another receive port.
 or `MySQL`. Otherwise ShackLog writes the backup itself, which is slower.
 
 ### 4. Open the page
-`http://localhost:8073/`, or `http://<this PC's address>:8073/` from other devices.
+`http://localhost:7373/`, or `http://<this PC's address>:7373/` from other devices.
 
 ---
 

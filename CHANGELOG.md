@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 (2026-12-31)
+- **The page's default port is now 7373** (was 8073; "73" is radio shorthand for best regards). New installs and the
+  example settings use it. An existing install keeps the port in its settings; change it on the Settings page (Port).
+
 ## 0.4.1 (2026-12-30)
 - **Auto fix: no country.**
   - **Country from QRZ.com** (sure fix): when QRZ.com knows the call, it sets the DXCC entity, country, continent,

@@ -38,7 +38,7 @@ as it is logged, but it works as a logbook on its own too.
 
 ## Get started
 1. **Install**: see [docs/install.md](docs/install.md) for Linux, Raspberry Pi and Windows.
-2. **Open the page**: `http://<that computer's address>:8073/`.
+2. **Open the page**: `http://<that computer's address>:7373/`.
 3. **Settings tab**: give it your database, or have it create one. Add your station, your QRZ.com details (if any)
    and your RigDecks.
 4. **Read [docs/guide.md](docs/guide.md)** for each page, RigDeck setup, backups and moving from another logger.

@@ -1,6 +1,6 @@
 # Using ShackLog
 
-Open `http://<ShackLog's computer>:8073/` in any browser on your network. The line at the top right shows:
+Open `http://<ShackLog's computer>:7373/` in any browser on your network. The line at the top right shows:
 - how many contacts the log holds;
 - whether ShackLog is receiving, and on which port;
 - whether QRZ.com upload and lookup are on;

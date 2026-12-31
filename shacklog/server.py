@@ -32,7 +32,7 @@ import pymysql  # noqa: E402
 if __name__ == "__main__":                 # the other modules "import server": the same module, not a second copy
     sys.modules.setdefault("server", sys.modules["__main__"])
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 if os.name == "nt":                     # Windows: settings and state under ProgramData
     _BASE = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ShackLog")
@@ -78,7 +78,7 @@ def load_conf():
         },
         "mysqldump": c.get("db", "mysqldump", fallback=""),
         "bind": c.get("web", "bind", fallback="0.0.0.0"),
-        "port": c.getint("web", "port", fallback=8073),
+        "port": c.getint("web", "port", fallback=7373),
         "boards": boards,
         "match_min": c.getint("check", "minutes", fallback=10),
         "qrz_api_key": c.get("qrz", "api_key", fallback=""),
