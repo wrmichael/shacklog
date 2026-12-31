@@ -26,10 +26,15 @@ def call(params):
     req = urllib.request.Request(URL, data=urllib.parse.urlencode(p).encode(), headers={"User-Agent": "ShackLog/" + S.VERSION})
     with urllib.request.urlopen(req, timeout=30) as f:
         text = f.read().decode("utf-8", "replace")
+    # the ADIF comes last and is HTML-escaped (&lt;call:5&gt;...): its "&" do not separate fields
+    head, sep, adif = text.partition("ADIF=")
     out = {}
-    for part in text.split("&"):
+    for part in head.split("&"):
         k, _, v = part.partition("=")
-        out[k] = html.unescape(urllib.parse.unquote_plus(v)) if k == "ADIF" else urllib.parse.unquote_plus(v)
+        if k:
+            out[k] = urllib.parse.unquote_plus(v)
+    if sep:
+        out["ADIF"] = html.unescape(adif)
     return out
 
 

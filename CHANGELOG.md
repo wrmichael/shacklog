@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-31)
+- **QRZ.com deletes work again.** Reading QRZ.com logbook records back (to find the copies to delete when a contact
+  is deleted or its call is corrected) always found none, so those copies stayed on QRZ.com. The records came back
+  HTML-escaped and were split at each "&". Fixed; Auto fix's QRZ.com clean-up now deletes them.
+
 ## 0.5 (2026-12-31)
 - **Publish**: a read-only copy of the log on GitHub Pages, for anyone to see with no login. It has a callsign
   lookup, the latest contacts, bands, modes, years, and DXCC entities worked and confirmed. Only call, time, band,
