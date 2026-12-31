@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-31)
+- **RigDeck's test contact (T1EST) is no longer logged.** "Send test to logger" on a RigDeck sends a contact with
+  the call T1EST; ShackLog now shows it under Received as "test" and does not add it to the log or QRZ.com.
+
 ## 0.5.1 (2026-12-31)
 - **QRZ.com deletes work again.** Reading QRZ.com logbook records back (to find the copies to delete when a contact
   is deleted or its call is corrected) always found none, so those copies stayed on QRZ.com. The records came back

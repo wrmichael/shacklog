@@ -80,6 +80,9 @@ def log_one(rec, by, upload=True, batch=None, why=""):
     return "added", str(row["qsoid"]), notes
 
 
+TEST_CALL = "T1EST"   # RigDeck's test contact (Send test to logger): shown under Received, never logged
+
+
 def handle_text(text, src, proto):
     recs = S.adif_records(text if "<EOR>" in text.upper() else text + "<EOR>")
     if not recs:
@@ -87,7 +90,10 @@ def handle_text(text, src, proto):
     for rec, raw in recs:
         rec = {k: v.encode("latin-1", "replace").decode("utf-8", "replace") for k, v in rec.items()}
         try:
-            res, qid, notes = log_one(rec, "rigdeck", why="from %s (%s)" % (board_name(src), proto))
+            if (rec.get("CALL") or "").strip().upper() == TEST_CALL:     # a RigDeck "Send test to logger"
+                res, qid, notes = "test", "", ["test contact: received, not logged"]
+            else:
+                res, qid, notes = log_one(rec, "rigdeck", why="from %s (%s)" % (board_name(src), proto))
         except Exception as e:
             res, qid, notes = "error", "", [str(e)]
             S.event("error", "receive", "%s from %s: %s" % (rec.get("CALL", "?"), board_name(src), e))

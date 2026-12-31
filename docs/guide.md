@@ -107,6 +107,9 @@ TCP is the better choice: with UDP, a contact that does not arrive is lost witho
 If contacts were made while ShackLog could not be reached (in the field, or with the computer off), use RigDeck's
 **Send unsent** when back. ShackLog skips the ones it already has.
 
+RigDeck's **Send test to logger** sends a contact with the call T1EST. ShackLog shows it on the RigDeck feed page as
+"test" and does not add it to the log.
+
 To also see the RigDeck on the RigDeck check and RigDeck feed pages, add it under RigDecks on the Settings page,
 with the same address.
 

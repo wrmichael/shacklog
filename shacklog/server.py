@@ -32,7 +32,7 @@ import pymysql  # noqa: E402
 if __name__ == "__main__":                 # the other modules "import server": the same module, not a second copy
     sys.modules.setdefault("server", sys.modules["__main__"])
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 if os.name == "nt":                     # Windows: settings and state under ProgramData
     _BASE = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ShackLog")
